@@ -9,7 +9,7 @@ import { scheduleOn, dayOf } from './pairSchedule.js';
 import { addDays, offDayFinder, parisToday, weekOf } from './schoolCalendar.js';
 import { breaksOf, breakOn } from './pairBreaks.js';
 import { extrasOf, extraOn } from './extraSessions.js';
-import { activeRooms, allRooms, roomIndex, markRoomConflicts } from './rooms.js';
+import { activeRooms, allRooms, roomIndex, suggestionIndex, markRoomConflicts } from './rooms.js';
 
 const REMOTE = /^\s*(à|a) distance\s*$/i;
 const isRemote = (pair) => REMOTE.test(pair.how_location || '');
@@ -52,7 +52,10 @@ export const weekPlanning = async (from) => {
   const extras = await extrasOf(ids, from, to);
   // Room of each session of the week, and the rooms to choose from
   const rooms = await roomIndex(ids, from, to);
+  // Suggestion for a session without a room: the room of the week before
+  const suggested = await suggestionIndex(ids, from, to);
   const roomChoices = await activeRooms();
+  const activeIds = new Set(roomChoices.map((r) => r.id));
   // Capacity and alert threshold of every room (also the inactive ones)
   const roomInfo = Object.fromEntries((await allRooms()).map((r) => [r.id, r]));
 
@@ -132,13 +135,20 @@ export const weekPlanning = async (from) => {
     // Room of each session; a session without one is flagged (not for pauses
     // or remote sessions)
     d.rows = d.rows.map((r) => {
-      const room = rooms[`${r.binome_id}|${d.date}|${r.start}`] || null;
+      const key = `${r.binome_id}|${d.date}|${r.start}`;
+      const room = rooms[key] || null;
+      const needsRoom = !r.remote && r.kind !== 'pause' && !room;
+      // Only an active room is proposed
+      const sugg = needsRoom ? suggested[key] : null;
+      const proposal = sugg && activeIds.has(sugg.room_id) ? sugg : null;
       return {
         ...r,
         date: d.date,
         room_id: room?.room_id ?? null,
         room_label: room?.room_label ?? null,
-        needs_room: !r.remote && r.kind !== 'pause' && !room,
+        needs_room: needsRoom,
+        suggested_room_id: proposal?.room_id ?? null,
+        suggested_room_label: proposal?.room_label ?? null,
       };
     });
     d.rows.sort((a, b) => String(a.start).localeCompare(String(b.start)) || a.student.localeCompare(b.student));

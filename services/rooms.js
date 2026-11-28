@@ -67,6 +67,18 @@ export const roomIndex = async (pairIds, from, to) => {
   return index;
 };
 
+// Suggested room of each session of the week: the room the same pair had on
+// the same slot one week earlier. Same keys as roomIndex.
+export const suggestionIndex = async (pairIds, from, to) => {
+  const previous = await roomIndex(pairIds, addDays(from, -7), addDays(to, -7));
+  const index = {};
+  for (const [key, room] of Object.entries(previous)) {
+    const [binomeId, date, start] = key.split('|');
+    index[`${binomeId}|${addDays(date, 7)}|${start}`] = room;
+  }
+  return index;
+};
+
 // Sets the room of one session, or clears it when room_id is null
 export const setSessionRoom = async ({ binome_id, date, start_time, room_id }, userId) => {
   if (!DAY_RE.test(String(date || ''))) return { error: 'Date invalide' };
