@@ -51,7 +51,7 @@ export const pairStats = (pair, sessions) => {
     const before = marks.slice(-4, -1);
     const average = before.reduce((a, b) => a + b, 0) / before.length;
     if (lastMark <= 2 && lastMark < average) {
-      alerts.push({ type: 'progress_down', label: 'Ressenti en baisse' });
+      alerts.push({ type: 'progress_down', label: 'Progression en baisse' });
     }
   }
   if (pair.status === 'proposé' && daysSince(pair.proposed_at) > ANSWER_DAYS) {

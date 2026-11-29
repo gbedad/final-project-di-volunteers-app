@@ -14,6 +14,7 @@ import { sessionLog, parisToday } from './sessionLog.js';
 import { resumeProblems, RESUME_SLOTS } from './pairBreaks.js';
 import { toCollect } from './accounting.js';
 import { incidentItems } from './incidents.js';
+import { pairWatch } from './pairWatch.js';
 
 const SHOWN = 6;
 // Family conventions exist since then: students registered before are not
@@ -235,7 +236,20 @@ export const todoList = async () => {
   // ---- Incidents declared on the students' pages, not dealt with ----
   const incidents = await incidentItems();
 
+  // ---- Pairs to watch: signals for the team only (all shown: "À agir",
+  // "Vigilance", then those taken in charge, not counted) ----
+  const watch = await pairWatch();
+  const watchOpen = watch.items.filter((i) => i.state !== 'pris_en_charge');
+  const watchBlock = {
+    ...block('watch', 'Binômes à surveiller', watchOpen.some((i) => i.level === 'agir') ? 'error' : 'warning', null, watchOpen,
+      'Signaux visibles par l’équipe seulement : rien n’est envoyé au tuteur. Touchez une ligne pour le détail et le suivi.'),
+    items: watch.items,
+    ready: watch.ready,
+    waiting: watch.waiting,
+  };
+
   return [
+    watchBlock,
     block('incidents', 'Incidents élèves à traiter', 'error', null, incidents,
       'Déclarés sur la fiche de l’élève : touchez une ligne, puis « Traité… » une fois réglé.'),
     block('countersign', 'Conventions à contresigner', 'warning', { path: '/view-users' }, countersign,
