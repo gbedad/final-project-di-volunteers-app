@@ -13,6 +13,7 @@ import db from './config/database.js';
 import corsOptions from './config/cors.js';
 import { scheduleCohortRenewal } from './services/cohorts.js';
 import { scheduleResumeNotices } from './services/pairBreaks.js';
+import { scheduleSessionReminders } from './services/sessionReminders.js';
 import { scheduleConsentReminders } from './services/parentalConsent.js';
 import { scheduleRetention } from './services/retention.js';
 import { scheduleJotformSync } from './services/jotform.js';
@@ -136,6 +137,9 @@ scheduleCohortRenewal();
 // scheduleSessionReminders (followUp.js, missing reports).
 // Kept: the practical notice the day before a school return
 scheduleResumeNotices();
+// Practical reminders (decided 29/11/2026): the day before each session,
+// and on Thursday for the pairs without weekly slot (next week to fix)
+scheduleSessionReminders();
 scheduleConsentReminders();
 scheduleRetention();
 // Sessions signed on Jotform (hourly, besides the webhook)
