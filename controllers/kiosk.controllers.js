@@ -165,7 +165,7 @@ const passOf = (req, pairId) => {
 // Body: { attendance: 'présent' | 'absent', late }
 export const kioskSignIn = async (req, res) => {
   const pass = passOf(req, req.params.id);
-  if (!pass) return res.status(401).json({ error: 'Recommencez : touchez votre binôme et tapez votre code.' });
+  if (!pass) return res.status(401).json({ error: 'Recommencez : appuyez sur votre binôme et tapez votre code.' });
   const pair = await Binomes.findByPk(req.params.id);
   if (!pair || pair.status !== 'actif') return res.status(404).json({ error: 'Binôme introuvable' });
   const date = parisToday();
@@ -194,7 +194,7 @@ export const kioskSignIn = async (req, res) => {
 const todaysSession = async (req, res) => {
   const session = await Seances.findByPk(req.params.id);
   if (!session || !passOf(req, session.binome_id)) {
-    res.status(401).json({ error: 'Recommencez : touchez votre binôme et tapez votre code.' });
+    res.status(401).json({ error: 'Recommencez : appuyez sur votre binôme et tapez votre code.' });
     return null;
   }
   if (String(session.date).slice(0, 10) !== parisToday()) {

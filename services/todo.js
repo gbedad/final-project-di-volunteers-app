@@ -252,7 +252,7 @@ export const todoList = async () => {
   const watchOpen = watch.items.filter((i) => i.state !== 'pris_en_charge');
   const watchBlock = {
     ...block('watch', 'Binômes à surveiller', watchOpen.some((i) => i.level === 'agir') ? 'error' : 'warning', null, watchOpen,
-      'Signaux visibles par l’équipe seulement : rien n’est envoyé au tuteur. Touchez une ligne pour le détail et le suivi.'),
+      'Signaux visibles par l’équipe seulement : rien n’est envoyé au tuteur. Appuyez sur une ligne pour le détail et le suivi.'),
     items: watch.items,
     ready: watch.ready,
     waiting: watch.waiting,
@@ -261,7 +261,7 @@ export const todoList = async () => {
   return [
     watchBlock,
     block('incidents', 'Incidents élèves à traiter', 'error', null, incidents,
-      'Déclarés sur la fiche de l’élève : touchez une ligne, puis « Traité… » une fois réglé.'),
+      'Déclarés sur la fiche de l’élève : appuyez sur une ligne, puis « Traité… » une fois réglé.'),
     block('countersign', 'Conventions à contresigner', 'warning', { path: '/view-users' }, countersign,
       'Signées par le bénévole, en attente de la présidente.'),
     block('consent', 'Accords manquants', 'error', { path: '/eleves' }, consentStudents,
