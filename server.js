@@ -12,7 +12,6 @@ console.log(__dirname);
 import db from './config/database.js';
 import corsOptions from './config/cors.js';
 import { scheduleCohortRenewal } from './services/cohorts.js';
-import { scheduleSessionReminders } from './services/followUp.js';
 import { scheduleResumeNotices } from './services/pairBreaks.js';
 import { scheduleConsentReminders } from './services/parentalConsent.js';
 import { scheduleRetention } from './services/retention.js';
@@ -130,8 +129,10 @@ try {
 // Connection to server
 // Adds the new academic year to active volunteers (checked every 6 hours)
 scheduleCohortRenewal();
-// Monthly session report reminders to the tutors (checked every 6 hours)
-scheduleSessionReminders();
+// No automatic alert e-mail to the tutors (decided 29/11/2026): the team
+// sees the alerts ("À traiter") and decides whether to write. Turned off:
+// scheduleSessionReminders (followUp.js, missing reports).
+// Kept: the practical notice the day before a school return
 scheduleResumeNotices();
 scheduleConsentReminders();
 scheduleRetention();
