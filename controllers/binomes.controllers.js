@@ -308,6 +308,14 @@ export const updatePairDetails = async (req, res) => {
     // Team: the slot told by the tutor set aside without applying it
     if (req.body.schedule_request === null) changes.schedule_request = null;
     if ('during_holidays' in req.body) changes.during_holidays = req.body.during_holidays === true;
+    // Sessions fixed week by week: no weekly slot from today on (the past
+    // keeps its slots)
+    if ('flexible_schedule' in req.body) {
+      changes.flexible_schedule = req.body.flexible_schedule === true;
+      if (changes.flexible_schedule && (binome.schedule || []).length) {
+        Object.assign(changes, withNewSchedule(binome, [], parisToday()));
+      }
+    }
     if ('how_location' in req.body) changes.how_location = String(req.body.how_location || '').trim() || null;
     if ('site' in req.body || 'how_location' in req.body) {
       changes.site = /^\s*(à|a) distance\s*$/i.test(changes.how_location ?? binome.how_location ?? '')

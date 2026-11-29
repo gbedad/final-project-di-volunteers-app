@@ -7,7 +7,7 @@
 import db from '../config/database.js';
 import { addBreak, deleteBreak } from './pairBreaks.js';
 import { slotOn } from './pairSchedule.js';
-import { parisToday } from './schoolCalendar.js';
+import { addDays, parisToday } from './schoolCalendar.js';
 
 export const EXTRA_KINDS = {
   supplementaire: 'Séance supplémentaire',
@@ -60,8 +60,11 @@ export const findExtra = async (id) => {
 
 // Body: { kind, date, start_time, end_time, remote, replaces_date, note }.
 // pair: the pair (schedule, schedule_history). byTutor: a past session in
-// addition only. Returns { extra } or { error }.
-export const addExtra = async (pair, body, userId, { byTutor = false } = {}) => {
+// addition only; planned: a session fixed ahead by the tutor of a pair
+// without weekly slot (in addition, up to PLAN_DAYS ahead).
+// Returns { extra } or { error }.
+export const PLAN_DAYS = 21;
+export const addExtra = async (pair, body, userId, { byTutor = false, planned = false } = {}) => {
   const kind = EXTRA_KINDS[body.kind] ? body.kind : null;
   if (!kind) return { error: 'Choisissez : séance supplémentaire ou remplacement' };
   const date = String(body.date || '');
@@ -73,7 +76,13 @@ export const addExtra = async (pair, body, userId, { byTutor = false } = {}) => 
   }
   // Tutor: a past or today session in addition, or today's session moved
   // (replacing today's slot). Anything else is set by the association.
-  if (byTutor) {
+  if (planned) {
+    const today = parisToday();
+    if (!pair.flexible_schedule) return { error: 'Ce binôme a un créneau régulier' };
+    if (kind !== 'supplementaire' || date < today || date > addDays(today, PLAN_DAYS)) {
+      return { error: `Choisissez un jour entre aujourd’hui et les ${PLAN_DAYS} prochains jours` };
+    }
+  } else if (byTutor) {
     const today = parisToday();
     const inAddition = kind === 'supplementaire' && date <= today;
     const moved = kind === 'remplacement' && date === today;

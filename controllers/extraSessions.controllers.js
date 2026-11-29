@@ -4,6 +4,7 @@
 import Binomes from '../models/binomes.model.js';
 import Seances from '../models/seances.model.js';
 import { addExtra, extrasOf, findExtra, removeExtra } from '../services/extraSessions.js';
+import { WEEK_NOTE } from '../services/flexibleSchedule.js';
 import { parisToday } from '../services/sessionLog.js';
 
 const me = (req) => Number(req.user.userid ?? req.user.userId);
@@ -85,5 +86,51 @@ export const tutorDeclareToday = async (req, res) => {
     res.status(201).json(out.extra);
   } catch (err) {
     fail(res, err, "La séance n'a pas pu être déclarée");
+  }
+};
+
+// Pair without weekly slot: the tutor fixes the next sessions himself.
+// Body: { date, start_time, end_time }
+export const tutorPlanExtra = async (req, res) => {
+  try {
+    const pair = await Binomes.findByPk(req.params.id, { raw: true });
+    if (!pair || pair.tutor_id !== me(req)) return res.status(404).json({ error: 'Binôme introuvable' });
+    if (pair.status !== 'actif') return res.status(409).json({ error: 'Ce binôme n’est pas en cours' });
+    const out = await addExtra(
+      pair,
+      {
+        kind: 'supplementaire',
+        date: req.body.date,
+        start_time: req.body.start_time,
+        end_time: req.body.end_time,
+        remote: /^\s*(à|a) distance\s*$/i.test(pair.how_location || ''),
+        note: WEEK_NOTE,
+      },
+      me(req),
+      { planned: true }
+    );
+    if (out.error) return res.status(400).json({ error: out.error });
+    res.status(201).json(out.extra);
+  } catch (err) {
+    fail(res, err, "La séance n'a pas pu être fixée");
+  }
+};
+
+// The tutor cancels a session fixed ahead (from today on, nothing recorded)
+export const tutorDeletePlanned = async (req, res) => {
+  try {
+    const extra = await findExtra(Number(req.params.id));
+    const pair = extra && (await Binomes.findByPk(extra.binome_id, { raw: true }));
+    if (!pair || pair.tutor_id !== me(req) || !pair.flexible_schedule) return res.status(404).json({ error: 'Introuvable' });
+    if (extra.kind !== 'supplementaire' || extra.date < parisToday()) {
+      return res.status(409).json({ error: 'Cette séance ne peut plus être annulée ici : prévenez l’association' });
+    }
+    if (await Seances.count({ where: { binome_id: extra.binome_id, date: extra.date } })) {
+      return res.status(409).json({ error: 'Une séance est déjà enregistrée ce jour-là' });
+    }
+    await removeExtra(extra);
+    res.json({ ok: true });
+  } catch (err) {
+    fail(res, err, "L'annulation n'a pas pu être enregistrée");
   }
 };

@@ -22,7 +22,14 @@ import {
   deleteSession,
   editSession,
 } from '../controllers/binomes.controllers.js';
-import { listExtras, teamAddExtra, teamDeleteExtra, tutorDeclareToday } from '../controllers/extraSessions.controllers.js';
+import {
+  listExtras,
+  teamAddExtra,
+  teamDeleteExtra,
+  tutorDeclareToday,
+  tutorPlanExtra,
+  tutorDeletePlanned,
+} from '../controllers/extraSessions.controllers.js';
 import { getWeekPlanning, setRoom, copyRooms, listRooms, addRoom, editRoom } from '../controllers/weekPlanning.controllers.js';
 import {
   myAddBreak,
@@ -65,6 +72,9 @@ router.post('/my/binomes/:id/answer', verifyToken, answerPair);
 // Tutor: session reports (after each session, at least once a month)
 router.post('/my/binomes/:id/seances', verifyToken, addSession);
 router.post('/my/binomes/:id/declarer-aujourdhui', verifyToken, tutorDeclareToday);
+// Pair without weekly slot: sessions fixed ahead by the tutor
+router.post('/my/binomes/:id/seances-fixees', verifyToken, tutorPlanExtra);
+router.delete('/my/seances-fixees/:id', verifyToken, tutorDeletePlanned);
 // Attendance sheet: one tap, date and time set by the server
 router.post('/my/binomes/:id/emargement', verifyToken, signIn);
 router.delete('/seances/:id', verifyToken, deleteSession);

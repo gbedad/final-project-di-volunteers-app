@@ -33,6 +33,9 @@ const Binomes = db.define(
     schedule_history: { type: DataTypes.JSONB },
     // Sessions go on during the school holidays (expected then too)
     during_holidays: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+    // No weekly slot: sessions fixed week by week (exceptional sessions set
+    // by the team or the tutor), "Créneaux à fixer" when next week is empty
+    flexible_schedule: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
     // New slot told by the tutor, until the team applies it:
     // { schedule, since, note, at }
     schedule_request: { type: DataTypes.JSONB },

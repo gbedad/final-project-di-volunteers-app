@@ -15,6 +15,7 @@ import { resumeProblems, RESUME_SLOTS } from './pairBreaks.js';
 import { toCollect } from './accounting.js';
 import { incidentItems } from './incidents.js';
 import { pairWatch } from './pairWatch.js';
+import { PLAN_ASK, toPlan } from './flexibleSchedule.js';
 
 const SHOWN = 6;
 // Family conventions exist since then: students registered before are not
@@ -167,6 +168,15 @@ export const todoList = async () => {
       .join(' et du ')})${tutorOf[pair.tutor_id]?.phone ? ` · tuteur : ${tutorOf[pair.tutor_id].phone}` : ''}`,
     link: { path: '/binomes', pairId: pair.id },
   }));
+  // ---- Pairs without weekly slot: nothing fixed for next week ----
+  const planning = (await toPlan(open)).map(({ pair, week }) => ({
+    id: pair.id,
+    label: pairLabel(pair),
+    detail: `rien de fixé pour la semaine du ${frDate(week.from).slice(0, 5)}${
+      tutorOf[pair.tutor_id]?.phone ? ` · tuteur : ${tutorOf[pair.tutor_id].phone}` : ''
+    }`,
+    link: { path: '/binomes', pairId: pair.id },
+  }));
   // ---- New slots told by the tutors ----
   const slotText = (schedule) => (schedule || []).map((x) => `${x.day.toLowerCase()} ${x.startTime}–${x.endTime}`).join(', ');
   const slotRequests = open
@@ -265,6 +275,8 @@ export const todoList = async () => {
       'Créneaux des 14 derniers jours sans rien d’enregistré : « Renseigner » dans le journal (eu lieu, élève absent ou pas de séance).'),
     block('resume', 'Reprise non constatée après les vacances', 'error', { path: '/binomes/seances' }, resume,
       `Rien d’enregistré (émargement, Zoom, Jotform) sur les ${RESUME_SLOTS} premiers créneaux après la rentrée : appelez le tuteur.`),
+    block('toplan', 'Créneaux à fixer', 'warning', { path: '/binomes' }, planning,
+      `Binômes sans créneau régulier, rien de fixé pour la semaine prochaine : contactez le tuteur (« ${PLAN_ASK} »). Le tuteur les fixe depuis « Mes élèves », ou l’équipe dans la fiche du binôme.`),
     block('slots', 'Créneaux signalés par les tuteurs', 'warning', { path: '/binomes' }, slotRequests,
       'À appliquer (ou écarter) dans la fiche du binôme.'),
     block('match', 'Jotform et Zoom à rattacher', 'warning', { path: '/binomes/seances', open: 'jotform-zoom' },
