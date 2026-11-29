@@ -1,6 +1,7 @@
 // Incidents of a student (page of the student): declared by type, dealt
 // with by the team (listed in "Contrôles" until then)
 import Students from '../models/students/students.model.js';
+import { studentProgress } from '../services/studentProgress.js';
 import {
   INCIDENT_TYPES,
   addIncident,
@@ -56,5 +57,15 @@ export const removeIncident = async (req, res) => {
     res.json({ ok: true });
   } catch (err) {
     fail(res, err, "La suppression n'a pas pu être enregistrée");
+  }
+};
+
+// Progress of the student (team only)
+export const getStudentProgress = async (req, res) => {
+  try {
+    res.json(await studentProgress(Number(req.params.id)));
+  } catch (err) {
+    console.log(err);
+    res.status(500).json({ error: 'La progression n’a pas pu être chargée' });
   }
 };

@@ -31,6 +31,7 @@ import {
   createIncident,
   updateIncident,
   removeIncident,
+  getStudentProgress,
 } from '../../controllers/incidents.controllers.js';
 
 const router = express.Router();
@@ -82,6 +83,8 @@ router.post(
 router.delete('/admin/students/:id', managerAuth, deleteStudentRecord);
 router.get('/admin/schools', adminAuth, searchSchools);
 // Incidents of a student, by type (listed in "Contrôles" until dealt with)
+// Progress of the student: sessions, reports, absences, tutors (team only)
+router.get('/admin/students/:id/progress', adminAuth, getStudentProgress);
 router.get('/admin/students/:id/incidents', adminAuth, listIncidents);
 router.post('/admin/students/:id/incidents', adminAuth, createIncident);
 router.patch('/admin/students/:id/incidents/:incidentId', managerAuth, updateIncident);
