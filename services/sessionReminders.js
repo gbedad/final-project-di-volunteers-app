@@ -1,30 +1,24 @@
-// Practical reminders to the tutors (decided 29/11/2026), by e-mail:
-//  - "veille": the day before each session (regular slot or session fixed
-//    for that day), from 18:00, with the time and the place;
-//  - "a_fixer": pairs without weekly slot with nothing fixed for next week,
-//    on Thursday from 18:00 (same list as "Créneaux à fixer").
-// Once each (table session_reminders). Holidays, public holidays and
-// "Pas de séance" are left out. The pause of the volunteers' e-mails
-// applies (config/sendEmails.js).
+// Practical reminder to the tutors (decided 29/11/2026), by e-mail:
+// "a_fixer", pairs without weekly slot with nothing fixed for next week,
+// on Thursday from 18:00, or Friday to catch up (same list as "Créneaux à fixer"), once a week
+// (table session_reminders). The reminder the day before each session
+// ("veille") was dropped on 29/11/2026, before it ever went. The pause of
+// the volunteers' e-mails applies (config/sendEmails.js).
 import db from '../config/database.js';
 import Binomes from '../models/binomes.model.js';
 import Users from '../models/users.model.js';
 import Students from '../models/students/students.model.js';
 import sendEmail from '../config/sendEmails.js';
 import { clientUrl, emailButton, escapeHtml } from '../config/notify.js';
-import { scheduleOn } from './pairSchedule.js';
-import { addDays, dayOf, offDayFinder, parisToday } from './schoolCalendar.js';
-import { breakOn, breaksOf } from './pairBreaks.js';
-import { extrasOf } from './extraSessions.js';
+import { parisToday } from './schoolCalendar.js';
 import { toPlan } from './flexibleSchedule.js';
 
 export const REMINDERS = {
-  // Hour (Paris) from which the reminders of the day go
+  // Hour (Paris) from which the reminder goes
   HOUR: 18,
   // Thursday: the reminder to fix next week's sessions
   PLAN_DAY: 4,
 };
-const REMOTE = /^\s*(à|a) distance\s*$/i;
 const q = async (sql, replacements = {}) => (await db.query(sql, { replacements, logging: false }))[0];
 const frDay = (d) =>
   new Date(`${d}T12:00:00Z`)
@@ -47,34 +41,6 @@ const activePairs = async () => {
     .filter((x) => x.tutor && x.student && !x.tutor.is_demo && !x.student.is_demo && (x.tutor.email2 || x.tutor.email));
 };
 
-// Sessions expected on that day: [{ pair, tutor, student, start, end, remote }]
-export const sessionsOn = async (date) => {
-  const list = await activePairs();
-  if (!list.length) return [];
-  const ids = list.map((x) => x.pair.id);
-  const [extras, breaks, { off, calendarOk }] = await Promise.all([extrasOf(ids, date, date), breaksOf(ids, date), offDayFinder()]);
-  const out = [];
-  for (const x of list) {
-    const { pair } = x;
-    const told = breakOn(breaks[pair.id], date);
-    const extra = (extras[pair.id] || []).find((e) => e.date === date);
-    if (extra) {
-      // Set on purpose for that day: expected whatever the holidays
-      if (!told) out.push({ ...x, start: extra.start_time, end: extra.end_time, remote: !!extra.remote });
-      continue;
-    }
-    // School holidays unknown (calendar not loaded): no reminder for the
-    // regular slots rather than one during the holidays
-    if (pair.flexible_schedule || told || !calendarOk) continue;
-    const holiday = off(date);
-    if (holiday && (holiday === 'Jour férié' || !pair.during_holidays)) continue;
-    for (const s of scheduleOn(pair, date).filter((sl) => sl.day === dayOf(date))) {
-      out.push({ ...x, start: s.startTime, end: s.endTime, remote: REMOTE.test(pair.how_location || '') });
-    }
-  }
-  return out;
-};
-
 // Already sent (pair, day, kind)
 const tableReady = async () =>
   (await q(`select 1 from information_schema.tables where table_name = 'session_reminders'`)).length > 0;
@@ -92,20 +58,6 @@ const markSent = (pairId, date, kind) =>
   );
 
 // ---- The e-mails ----
-export const reminderMail = (s, date) => {
-  const where = s.remote ? 'à distance' : [s.pair.site, s.pair.how_location].filter(Boolean)[0] || null;
-  return {
-    to: s.tutor.email2 || s.tutor.email,
-    subject: `Rappel : séance avec ${s.student.first_name} demain`,
-    html: `<p>Bonjour ${escapeHtml(s.tutor.first_name)},</p>
-    <p>Petit rappel : vous avez une séance avec <b>${escapeHtml(s.student.first_name)}</b> demain, <b>${frDay(date)}, de ${escapeHtml(
-      s.start
-    )} à ${escapeHtml(s.end)}</b>${where ? ` (${escapeHtml(where)})` : ''}.</p>
-    <p>Un empêchement ? Dites-le en un clic, l'association sera au courant :</p>
-    <p>${emailButton(pairLink(s.pair, 'pas-de-seance'), 'Pas de séance demain')}</p>
-    <p>Bonne séance !<br>L'équipe MyCogniverse</p>`,
-  };
-};
 export const planMail = (x, week) => ({
   to: x.tutor.email2 || x.tutor.email,
   subject: `Fixez la séance de la semaine prochaine avec ${x.student.first_name}`,
@@ -118,26 +70,16 @@ export const planMail = (x, week) => ({
     <p>Merci pour votre engagement,<br>L'équipe MyCogniverse</p>`,
 });
 
-// What would go now (or for that day): { veille: [...], a_fixer: [...] }.
+// What would go now (or for that day): { a_fixer: [...] }.
 // force: whatever the hour and the weekday (simulation)
 export const remindersDue = async ({ today = parisToday(), force = false } = {}) => {
-  const out = { veille: [], a_fixer: [] };
+  const out = { a_fixer: [] };
   const hourOk = force || parisHour() >= REMINDERS.HOUR;
-  if (hourOk) {
-    const tomorrow = addDays(today, 1);
-    const sessions = await sessionsOn(tomorrow);
-    const sent = sessions.length ? await sentKeys('veille', [tomorrow]) : new Set();
-    // One e-mail per pair and day (two slots the same day: the first)
-    const seen = new Set();
-    for (const s of sessions.sort((a, b) => a.start.localeCompare(b.start))) {
-      if (seen.has(s.pair.id) || sent.has(`${s.pair.id}|${tomorrow}`)) continue;
-      seen.add(s.pair.id);
-      out.veille.push({ session: s, date: tomorrow, mail: reminderMail(s, tomorrow) });
-    }
-  }
-  // Thursday to Sunday (a server down on Thursday catches up), from 18:00
+  // Thursday from 18:00; a server down on Thursday catches up on Friday,
+  // never at the weekend (29/11/2026: the Sunday catch-up sent reminders
+  // the day before the week concerned)
   const day = new Date(`${today}T12:00:00Z`).getUTCDay();
-  const planDay = force || (hourOk && (day >= REMINDERS.PLAN_DAY || day === 0));
+  const planDay = force || (hourOk && (day === REMINDERS.PLAN_DAY || day === REMINDERS.PLAN_DAY + 1));
   if (planDay) {
     const list = await activePairs();
     const due = await toPlan(list.map((x) => x.pair));
@@ -160,11 +102,6 @@ export const sendReminders = async () => {
   if (!(await tableReady())) return 0;
   const due = await remindersDue();
   let n = 0;
-  for (const r of due.veille) {
-    await sendEmail(r.mail.to, r.mail.subject, r.mail.html);
-    await markSent(r.session.pair.id, r.date, 'veille');
-    n += 1;
-  }
   for (const r of due.a_fixer) {
     await sendEmail(r.mail.to, r.mail.subject, r.mail.html);
     await markSent(r.pair.id, r.week.from, 'a_fixer');

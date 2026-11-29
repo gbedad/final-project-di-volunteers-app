@@ -137,8 +137,8 @@ scheduleCohortRenewal();
 // scheduleSessionReminders (followUp.js, missing reports).
 // Kept: the practical notice the day before a school return
 scheduleResumeNotices();
-// Practical reminders (decided 29/11/2026): the day before each session,
-// and on Thursday for the pairs without weekly slot (next week to fix)
+// Practical reminder (decided 29/11/2026): on Thursday for the pairs
+// without weekly slot (next week to fix); none the day before a session
 scheduleSessionReminders();
 scheduleConsentReminders();
 scheduleRetention();
