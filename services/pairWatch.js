@@ -1,5 +1,5 @@
 // "Binômes à surveiller" (page "À traiter"): signals of the pairs in
-// progress, for the team only. Nothing is sent to the tutors: the team
+// progress, for the admins only. Nothing is sent to the tutors: the team
 // decides whether to write (draft opened in its own mailbox).
 // Follow-up of each pair by the team: "pris en charge" (with a note), "en
 // attente" until a day, "reouvert" (table pair_watch_actions, history kept).
@@ -30,9 +30,6 @@ export const WATCH = {
   SHORT_RATIO: 0.75,
   SHORT_DAYS: 30,
   SHORTS: 3,
-  // The last reports, all shorter than this (characters)
-  THIN_CHARS: 40,
-  THINS: 3,
   // Slot changes over that many days
   UNSTABLE_DAYS: 90,
   UNSTABLE: 2,
@@ -67,7 +64,6 @@ const minutes = (hhmm) => {
   return Number.isFinite(h) ? h * 60 + (m || 0) : null;
 };
 const plural = (n, one, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
-const textOf = (s) => `${s.work || ''} ${s.remark || ''}`.trim();
 const started = (p) => day(p.start_date || p.responded_at || p.proposed_at);
 
 // Signals of one pair. sessions: all its sessions; rows: its rows of the
@@ -122,16 +118,6 @@ export const pairSignals = (pair, sessions, rows, breaks, today) => {
     return planned > 0 && r.duration_minutes > 0 && r.duration_minutes < planned * WATCH.SHORT_RATIO;
   }).length;
   if (short >= WATCH.SHORTS) add('short', `${short} séances écourtées en ${WATCH.SHORT_DAYS} jours`);
-  // Very short reports (sessions signed on Jotform left aside: no report there)
-  const lastOnes = held.slice(-WATCH.THINS);
-  if (
-    lastOnes.length === WATCH.THINS &&
-    lastOnes.every((s) => !s.jotform_id && s.source !== 'jotform') &&
-    lastOnes.some((s) => textOf(s)) &&
-    lastOnes.every((s) => textOf(s).length < WATCH.THIN_CHARS)
-  ) {
-    add('thin', `Comptes-rendus très courts sur les ${WATCH.THINS} dernières séances`);
-  }
   // Slot changes (not for a pair without weekly slot: its sessions are
   // fixed week by week, and going over to that is not a change of slot)
   const since = addDays(today, -WATCH.UNSTABLE_DAYS);
