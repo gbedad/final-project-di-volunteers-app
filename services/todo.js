@@ -41,7 +41,8 @@ const block = (key, label, severity, link, all, hint) => ({
   items: all.slice(0, SHOWN),
 });
 
-export const todoList = async () => {
+// manager: admins and superadmins, the only ones who see the pairs to watch
+export const todoList = async ({ manager = false } = {}) => {
   const today = parisToday();
 
   // ---- Tutors ----
@@ -246,20 +247,20 @@ export const todoList = async () => {
   // ---- Incidents declared on the students' pages, not dealt with ----
   const incidents = await incidentItems();
 
-  // ---- Pairs to watch: signals for the team only (all shown: "À agir",
+  // ---- Pairs to watch: signals for the admins only (all shown: "À agir",
   // "Vigilance", then those taken in charge, not counted) ----
-  const watch = await pairWatch();
-  const watchOpen = watch.items.filter((i) => i.state !== 'pris_en_charge');
-  const watchBlock = {
+  const watch = manager ? await pairWatch() : null;
+  const watchOpen = watch ? watch.items.filter((i) => i.state !== 'pris_en_charge') : [];
+  const watchBlock = watch && {
     ...block('watch', 'Binômes à surveiller', watchOpen.some((i) => i.level === 'agir') ? 'error' : 'warning', null, watchOpen,
-      'Signaux visibles par l’équipe seulement : rien n’est envoyé au tuteur. Appuyez sur une ligne pour le détail et le suivi.'),
+      'Signaux visibles par les admins seulement : rien n’est envoyé au tuteur. Appuyez sur une ligne pour le détail et le suivi.'),
     items: watch.items,
     ready: watch.ready,
     waiting: watch.waiting,
   };
 
   return [
-    watchBlock,
+    ...(watchBlock ? [watchBlock] : []),
     block('incidents', 'Incidents élèves à traiter', 'error', null, incidents,
       'Déclarés sur la fiche de l’élève : appuyez sur une ligne, puis « Traité… » une fois réglé.'),
     block('countersign', 'Conventions à contresigner', 'warning', { path: '/view-users' }, countersign,
