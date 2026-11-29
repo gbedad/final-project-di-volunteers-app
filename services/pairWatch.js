@@ -114,8 +114,9 @@ export const pairSignals = (pair, sessions, rows, breaks, today) => {
   for (const a of pairStats(pair, sessions).alerts) {
     if (['absences', 'lateness', 'progress_down', 'no_report'].includes(a.type)) add(a.type, a.label);
   }
-  // Sessions shorter than the slot
+  // Sessions shorter than the slot (no slot for a pair without weekly slot)
   const short = rows.filter((r) => {
+    if (pair.flexible_schedule) return false;
     if (r.kind !== 'session' || r.attendance !== 'présent' || ago(r.date) > WATCH.SHORT_DAYS) return false;
     const planned = r.slot && minutes(r.slot.endTime) - minutes(r.slot.startTime);
     return planned > 0 && r.duration_minutes > 0 && r.duration_minutes < planned * WATCH.SHORT_RATIO;
@@ -131,10 +132,13 @@ export const pairSignals = (pair, sessions, rows, breaks, today) => {
   ) {
     add('thin', `Comptes-rendus très courts sur les ${WATCH.THINS} dernières séances`);
   }
-  // Slot changes
+  // Slot changes (not for a pair without weekly slot: its sessions are
+  // fixed week by week, and going over to that is not a change of slot)
   const since = addDays(today, -WATCH.UNSTABLE_DAYS);
-  const changes = (pair.schedule_history || []).filter((h) => h.since && h.since >= since && h.since <= today).length;
-  if (changes >= WATCH.UNSTABLE) add('unstable', `${changes} changements de créneau en 3 mois`);
+  const changes = (pair.schedule_history || []).filter(
+    (h) => h.since && h.since >= since && h.since <= today && (h.schedule || []).length
+  ).length;
+  if (!pair.flexible_schedule && changes >= WATCH.UNSTABLE) add('unstable', `${changes} changements de créneau en 3 mois`);
   // "Pas de séance" said in advance: one break a day, often several weeks
   const from = addDays(today, -WATCH.TOLD_DAYS);
   const to = addDays(today, WATCH.TOLD_DAYS);
