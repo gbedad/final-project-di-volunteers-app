@@ -10,6 +10,28 @@ import { addDays, offDayFinder, parisToday, weekOf } from './schoolCalendar.js';
 import { breaksOf, breakOn } from './pairBreaks.js';
 import { extrasOf, extraOn } from './extraSessions.js';
 import { activeRooms, allRooms, roomIndex, suggestionIndex, markRoomConflicts } from './rooms.js';
+import Seances from '../models/seances.model.js';
+import { Op } from 'sequelize';
+
+// Status of a past session: held (present), absent (absent or cancelled), or
+// missing (nothing recorded). Null for the future and for pauses.
+const STATUS = { held: 'held', absent: 'absent', missing: 'missing' };
+
+// Sessions recorded for the pairs in the week: { 'binome|date': [record] }
+const recordedOf = async (ids, from, to) => {
+  const out = {};
+  if (!ids.length) return out;
+  const rows = await Seances.findAll({
+    where: { binome_id: ids, date: { [Op.between]: [from, to] } },
+    attributes: ['binome_id', 'date', 'attendance', 'extra_id'],
+    raw: true,
+  });
+  for (const s of rows) {
+    const key = `${s.binome_id}|${String(s.date).slice(0, 10)}`;
+    (out[key] = out[key] || []).push(s);
+  }
+  return out;
+};
 
 const REMOTE = /^\s*(à|a) distance\s*$/i;
 const isRemote = (pair) => REMOTE.test(pair.how_location || '');
@@ -48,6 +70,8 @@ export const weekPlanning = async (from) => {
     raw: true,
   });
   const { off } = await offDayFinder();
+  const recorded = await recordedOf(ids, from, to);
+  const today = parisToday();
   const breaks = await breaksOf(ids, from);
   const extras = await extrasOf(ids, from, to);
   // Room of each session of the week, and the rooms to choose from
@@ -151,6 +175,22 @@ export const weekPlanning = async (from) => {
         suggested_room_label: proposal?.room_label ?? null,
       };
     });
+    // Past days: each expected session gets the status of its record. A regular
+    // session takes a record without extra_id, an exceptional one a record with it.
+    d.rows.forEach((r) => (r.status = null));
+    if (d.date < today) {
+      for (const pairId of new Set(d.rows.filter((r) => r.kind !== 'pause').map((r) => r.binome_id))) {
+        const own = d.rows.filter((r) => r.binome_id === pairId && r.kind !== 'pause');
+        const list = recorded[`${pairId}|${d.date}`] || [];
+        const pools = { regular: list.filter((s) => s.extra_id == null), extra: list.filter((s) => s.extra_id != null) };
+        for (const r of own) {
+          const pool = r.kind === 'regular' ? pools.regular : pools.extra;
+          // A single session of the pair may take a record of either kind
+          const rec = pool.shift() ?? (own.length === 1 ? (pools.regular.shift() ?? pools.extra.shift()) : undefined);
+          r.status = !rec ? STATUS.missing : rec.attendance === 'présent' ? STATUS.held : STATUS.absent;
+        }
+      }
+    }
     d.rows.sort((a, b) => String(a.start).localeCompare(String(b.start)) || a.student.localeCompare(b.student));
     markRoomConflicts(d.rows, (id) => roomInfo[id]);
   }
