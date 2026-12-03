@@ -1,4 +1,5 @@
-// "À traiter": what waits for the team, in one place, each with its count,
+// "À traiter" and "Administratif": what waits for the team (each block says
+// its page), each with its count,
 // the first people concerned and where to act. Demonstration people are
 // left out (tests only).
 import { Op } from 'sequelize';
@@ -259,38 +260,46 @@ export const todoList = async ({ manager = false } = {}) => {
     waiting: watch.waiting,
   };
 
-  return [
+  // Two pages: "À traiter" (what touches a pair or a student this week)
+  // and "Administratif" (papers, money, matching Jotform/Zoom, follow-up)
+  const urgent = [
     ...(watchBlock ? [watchBlock] : []),
     block('incidents', 'Incidents élèves à traiter', 'error', null, incidents,
       'Déclarés sur la fiche de l’élève : appuyez sur une ligne, puis « Traité… » une fois réglé.'),
-    block('countersign', 'Conventions à contresigner', 'warning', { path: '/view-users' }, countersign,
-      'Signées par le bénévole, en attente de la présidente.'),
-    block('consent', 'Accords manquants', 'error', { path: '/eleves' }, consentStudents,
-      'Élèves en binôme sans accord : des parents, ou de l’élève lui-même s’il est majeur.'),
-    block('proposals', 'Propositions sans réponse', 'warning', { path: '/binomes' }, proposals,
-      `Tuteurs qui n'ont pas répondu depuis plus de ${ANSWER_DAYS} jours.`),
-    block('waiting', 'Élèves en attente de tuteur', 'info', { path: '/eleves' }, waiting),
-    block('conventions', 'Conventions famille à envoyer', 'warning', { path: '/eleves' }, conventions,
-      'Élèves inscrits depuis la mise en place des conventions : à envoyer depuis la fiche élève, ou à relancer.'),
-    block('confirm', 'Séances non renseignées', 'warning', { path: '/binomes/seances' }, toConfirm,
-      'Créneaux des 14 derniers jours sans rien d’enregistré : « Renseigner » dans le journal (eu lieu, élève absent ou pas de séance).'),
     block('resume', 'Reprise non constatée après les vacances', 'error', { path: '/binomes/seances' }, resume,
       `Rien d’enregistré (émargement, Zoom, Jotform) sur les ${RESUME_SLOTS} premiers créneaux après la rentrée : appelez le tuteur.`),
+    block('confirm', 'Séances non renseignées', 'warning', { path: '/binomes/seances' }, toConfirm,
+      'Créneaux des 14 derniers jours sans rien d’enregistré : « Renseigner » dans le journal (eu lieu, élève absent ou pas de séance).'),
     block('toplan', 'Créneaux à fixer', 'warning', { path: '/binomes' }, planning,
       `Binômes sans créneau régulier, rien de fixé pour la semaine prochaine : contactez le tuteur (« ${PLAN_ASK} »). Le tuteur les fixe depuis « Mes élèves », ou l’équipe dans la fiche du binôme.`),
     block('slots', 'Créneaux signalés par les tuteurs', 'warning', { path: '/binomes' }, slotRequests,
       'À appliquer (ou écarter) dans la fiche du binôme.'),
-    block('match', 'Jotform et Zoom à rattacher', 'warning', { path: '/binomes/seances', open: 'jotform-zoom' },
-      toMatch.length ? [{ id: 'all', label: [pending.jotform && `${pending.jotform} signature(s) Jotform`, pending.zoom && `${pending.zoom} séance(s) Zoom`].filter(Boolean).join(' et ') }] : [],
-      'Non reconnues automatiquement : à rattacher au bon binôme.'),
+    block('proposals', 'Propositions sans réponse', 'warning', { path: '/binomes' }, proposals,
+      `Tuteurs qui n'ont pas répondu depuis plus de ${ANSWER_DAYS} jours.`),
+    block('waiting', 'Élèves en attente de tuteur', 'info', { path: '/eleves' }, waiting),
+  ];
+  const admin = [
+    block('consent', 'Accords manquants', 'error', { path: '/eleves' }, consentStudents,
+      'Élèves en binôme sans accord : des parents, ou de l’élève lui-même s’il est majeur.'),
+    block('countersign', 'Conventions à contresigner', 'warning', { path: '/view-users' }, countersign,
+      'Signées par le bénévole, en attente de la présidente.'),
+    block('conventions', 'Conventions famille à envoyer', 'warning', { path: '/eleves' }, conventions,
+      'Élèves inscrits depuis la mise en place des conventions : à envoyer depuis la fiche élève, ou à relancer.'),
+    block('documents', 'Documents manquants des tuteurs validés', 'info', { path: '/documents' }, missingDocs),
     block('late', 'Participations en retard', 'warning', { path: '/encaissements', open: 'a-encaisser' }, late,
       'Trimestre impayé un mois après son début, ou forfait d’heures épuisé : envoyer le lien AssoConnect, puis enregistrer le paiement.'),
     block('refunds', 'Remboursements à faire', 'warning', { path: '/activites', open: 'remboursements' }, refunds,
       'Dépenses des sorties avancées par un bénévole : à rembourser, puis « Remboursé » dans Activités culturelles.'),
+    block('match', 'Jotform et Zoom à rattacher', 'warning', { path: '/binomes/seances', open: 'jotform-zoom' },
+      toMatch.length ? [{ id: 'all', label: [pending.jotform && `${pending.jotform} signature(s) Jotform`, pending.zoom && `${pending.zoom} séance(s) Zoom`].filter(Boolean).join(' et ') }] : [],
+      'Non reconnues automatiquement : à rattacher au bon binôme.'),
     block('reports', 'Comptes-rendus en retard', 'info', { path: '/binomes' }, reports,
       'Binômes sans compte-rendu écrit depuis plus d’un mois.'),
-    block('documents', 'Documents manquants des tuteurs validés', 'info', { path: '/documents' }, missingDocs),
     block('new', 'Nouveaux tuteurs jamais proposés', 'info', { path: '/view-users' }, neverProposed,
       'Validés, sans aucun élève proposé.'),
+  ];
+  return [
+    ...urgent.map((b) => ({ ...b, page: 'a-traiter' })),
+    ...admin.map((b) => ({ ...b, page: 'administratif' })),
   ].map((b) => (b.key === 'match' ? { ...b, count: pending.jotform + pending.zoom } : b));
 };
