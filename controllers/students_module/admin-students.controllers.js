@@ -8,6 +8,9 @@ import Binomes from '../../models/binomes.model.js';
 import Seances from '../../models/seances.model.js';
 import StudentFiles from '../../models/students/studentsFiles.model.js';
 import { Op } from 'sequelize';
+import Users from '../../models/users.model.js';
+import sendEmail from '../../config/sendEmails.js';
+import { adminEmails, clientUrl, emailButton, escapeHtml } from '../../config/notify.js';
 import {
   EDITABLE_FIELDS,
   LIST_FIELDS,
@@ -151,6 +154,25 @@ export const getStudent = async (req, res) => {
   }
 };
 
+// The admins learn that a student was added (like a new volunteer); a demo
+// student sends nothing
+const notifyNewStudent = async (student, authorId) => {
+  if (student.is_demo) return;
+  const author = authorId
+    ? await Users.findByPk(authorId, { attributes: ['first_name', 'last_name'] })
+    : null;
+  const name = `${student.first_name} ${student.last_name}`;
+  await sendEmail(
+    adminEmails(),
+    `Nouvel élève : ${name}`,
+    `<h4>Nouvel élève ajouté sur MyCogniverse</h4>
+    <p><b>Nom :</b> ${escapeHtml(name)}<br>
+    <b>Niveau :</b> ${escapeHtml(student.level || 'non précisé')}
+    ${author ? `<br><b>Ajouté par :</b> ${escapeHtml(`${author.first_name} ${author.last_name}`)}` : ''}</p>
+    <p>${emailButton(`${clientUrl()}/eleves/${student.id}`, "Voir la fiche de l'élève")}</p>`
+  );
+};
+
 // Body: { first_name, last_name, level } at least
 export const createStudent = async (req, res) => {
   const changes = cleanChanges(req.body);
@@ -164,6 +186,10 @@ export const createStudent = async (req, res) => {
       ...changes,
     });
     res.status(201).json({ id: student.id });
+    // After the answer: a failed e-mail does not undo the creation
+    notifyNewStudent(student, req.user?.userid ?? req.user?.userId).catch((err) =>
+      console.log('New student e-mail not sent:', err.message)
+    );
   } catch (err) {
     console.log(err);
     res.status(500).json({ error: "L'élève n'a pas pu être créé" });
