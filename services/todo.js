@@ -42,6 +42,13 @@ const block = (key, label, severity, link, all, hint) => ({
   items: all.slice(0, SHOWN),
 });
 
+// Sessions expected these last two weeks with nothing recorded (demonstration
+// left out). Shared by "À traiter" and the daily summary sent by n8n.
+export const sessionsToConfirm = async (today = parisToday()) => {
+  const log = await sessionLog(addDays(today, -14), today);
+  return log.rows.filter((r) => r.kind === 'attendue' && !r.is_demo);
+};
+
 // manager: admins and superadmins, the only ones who see the pairs to watch
 export const todoList = async ({ manager = false } = {}) => {
   const today = parisToday();
@@ -140,9 +147,7 @@ export const todoList = async ({ manager = false } = {}) => {
     }));
 
   // ---- Sessions: expected these last two weeks, nothing recorded ----
-  const log = await sessionLog(addDays(today, -14), today);
-  const toConfirm = log.rows
-    .filter((r) => r.kind === 'attendue' && !r.is_demo)
+  const toConfirm = (await sessionsToConfirm(today))
     .map((r) => ({
       id: r.id,
       label: `${name(r.student)} · ${name(r.tutor)}`,
