@@ -46,6 +46,22 @@ export const CATALOGUE = [
     audience: 'tuteurs',
     minutes: 1,
   },
+  {
+    slug: 'installer-iphone',
+    title: "Installer l'application sur iPhone",
+    description:
+      "Avec Safari : le bouton Partager, puis « Sur l'écran d'accueil ». MyCogniverse s'ouvre ensuite d'un seul appui, comme une application.",
+    audience: 'tuteurs',
+    minutes: 1,
+  },
+  {
+    slug: 'installer-android',
+    title: "Installer l'application sur Android",
+    description:
+      "Avec Chrome : le bouton « Installer l'application » (ou le menu ⋮). MyCogniverse s'ouvre ensuite d'un seul appui, comme une application.",
+    audience: 'tuteurs',
+    minutes: 1,
+  },
 ];
 
 export const findTutorial = (slug) => CATALOGUE.find((t) => t.slug === slug) || null;
